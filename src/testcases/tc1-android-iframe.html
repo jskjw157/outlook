@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TC-1: Android Native iframe Test</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .header {
+      background: #dc3545;
+      color: white;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .status {
+      padding: 10px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+      font-size: 12px;
+    }
+    .status span { font-weight: bold; }
+    .pdf-container {
+      width: 100%;
+      height: calc(100vh - 100px);
+      border: none;
+    }
+    .error {
+      padding: 20px;
+      background: #f8d7da;
+      color: #721c24;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">TC-1: Android Native iframe Test</div>
+  <div class="status">
+    <div>Expected: <span style="color: #dc3545;">FAIL</span> (blank screen or download prompt)</div>
+    <div>Load Status: <span id="loadStatus">Loading...</span></div>
+  </div>
+  <div id="errorMsg" class="error"></div>
+
+  <iframe
+    id="pdfFrame"
+    class="pdf-container"
+    src=""
+    onload="handleLoad()"
+    onerror="handleError(event)"
+  ></iframe>
+
+  <script>
+    // PDF URL - will be set dynamically or use default
+    const PDF_URL = window.PDF_SERVER_URL || 'http://localhost:3001/pdf/cors-enabled/sample.pdf';
+
+    console.log('[TC-1] Test started');
+    console.log('[TC-1] PDF URL:', PDF_URL);
+    console.log('[TC-1] User Agent:', navigator.userAgent);
+
+    const iframe = document.getElementById('pdfFrame');
+    const statusEl = document.getElementById('loadStatus');
+    const errorEl = document.getElementById('errorMsg');
+
+    // Set iframe src
+    iframe.src = PDF_URL;
+
+    function handleLoad() {
+      console.log('[TC-1] iframe onload fired');
+      statusEl.textContent = 'Loaded (check if PDF is visible)';
+      statusEl.style.color = '#28a745';
+
+      // Try to detect if content is actually rendered
+      try {
+        const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+        console.log('[TC-1] iframe content accessible:', !!iframeDoc);
+      } catch (e) {
+        console.log('[TC-1] Cannot access iframe content (cross-origin):', e.message);
+      }
+    }
+
+    function handleError(event) {
+      console.error('[TC-1] iframe error:', event);
+      statusEl.textContent = 'Error loading PDF';
+      statusEl.style.color = '#dc3545';
+      errorEl.style.display = 'block';
+      errorEl.textContent = 'Failed to load PDF in iframe';
+    }
+
+    // Timeout check
+    setTimeout(() => {
+      if (statusEl.textContent === 'Loading...') {
+        console.log('[TC-1] Load timeout - PDF may not be rendering');
+        statusEl.textContent = 'Timeout (PDF may not be supported)';
+        statusEl.style.color = '#ffc107';
+      }
+    }, 5000);
+  </script>
+</body>
+</html>

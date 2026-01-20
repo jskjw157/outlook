@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TC-3: PDF.js No CORS Test</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .header {
+      background: #007bff;
+      color: white;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .status {
+      padding: 10px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+      font-size: 12px;
+    }
+    .status span { font-weight: bold; }
+    .error-box {
+      background: #f8d7da;
+      border: 1px solid #f5c6cb;
+      color: #721c24;
+      padding: 12px;
+      margin: 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: none;
+    }
+    .canvas-container {
+      width: 100%;
+      padding: 12px;
+      overflow: auto;
+    }
+    #pdf-canvas {
+      display: block;
+      margin: 0 auto;
+      border: 1px solid #dee2e6;
+    }
+    .log-container {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: 'Consolas', monospace;
+      font-size: 11px;
+      padding: 12px;
+      margin: 12px;
+      border-radius: 4px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .log-entry { margin: 2px 0; }
+    .log-error { color: #f48771; }
+    .log-success { color: #89d185; }
+    .log-info { color: #6a9955; }
+  </style>
+  <!-- PDF.js from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs" type="module"></script>
+</head>
+<body>
+  <div class="header">TC-3: PDF.js No CORS Test</div>
+  <div class="status">
+    <div>Expected: <span style="color: #dc3545;">FAIL</span> (CORS policy blocks cross-origin PDF)</div>
+    <div>Load Status: <span id="loadStatus">Initializing PDF.js...</span></div>
+  </div>
+
+  <div id="errorBox" class="error-box"></div>
+
+  <div class="canvas-container">
+    <canvas id="pdf-canvas"></canvas>
+  </div>
+
+  <div class="log-container" id="logContainer"></div>
+
+  <script type="module">
+    // PDF Server URL - No CORS endpoint
+    const PDF_URL = window.PDF_SERVER_URL || 'http://localhost:3001/pdf/no-cors/sample.pdf';
+
+    const statusEl = document.getElementById('loadStatus');
+    const errorBox = document.getElementById('errorBox');
+    const logContainer = document.getElementById('logContainer');
+
+    function log(message, type = 'info') {
+      const entry = document.createElement('div');
+      entry.className = `log-entry log-${type}`;
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+      console.log(`[TC-3] ${message}`);
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.style.display = 'block';
+      statusEl.textContent = 'CORS Error (Expected)';
+      statusEl.style.color = '#dc3545';
+    }
+
+    async function loadPDF() {
+      log('Test started - PDF.js No CORS');
+      log(`PDF URL: ${PDF_URL}`);
+      log(`User Agent: ${navigator.userAgent.substring(0, 50)}...`);
+
+      try {
+        // Import PDF.js
+        const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs');
+        log('PDF.js library loaded', 'success');
+
+        // Set worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
+        log('Worker configured');
+
+        statusEl.textContent = 'Loading PDF...';
+        log('Attempting to load PDF (expecting CORS error)...');
+
+        // Attempt to load PDF - this should fail due to CORS
+        const loadingTask = pdfjsLib.getDocument(PDF_URL);
+
+        loadingTask.promise.then(async (pdf) => {
+          // If we get here, CORS unexpectedly worked
+          log('PDF loaded successfully (unexpected!)', 'success');
+          statusEl.textContent = 'Loaded (unexpected - CORS may be enabled)';
+          statusEl.style.color = '#ffc107';
+
+          // Render first page
+          const page = await pdf.getPage(1);
+          const scale = 1.0;
+          const viewport = page.getViewport({ scale });
+
+          const canvas = document.getElementById('pdf-canvas');
+          const context = canvas.getContext('2d');
+
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+
+          await page.render({
+            canvasContext: context,
+            viewport: viewport
+          }).promise;
+
+          log('Page rendered', 'success');
+        }).catch((error) => {
+          // Expected CORS error
+          log(`Error: ${error.message}`, 'error');
+
+          if (error.message.includes('CORS') ||
+              error.message.includes('cross-origin') ||
+              error.message.includes('fetch') ||
+              error.message.includes('Failed to fetch')) {
+            showError(`CORS Error (Expected): ${error.message}`);
+            log('Test PASSED: CORS blocked as expected', 'success');
+          } else {
+            showError(`Unexpected error: ${error.message}`);
+            log('Test result: Different error than expected', 'error');
+          }
+        });
+
+      } catch (error) {
+        log(`Initialization error: ${error.message}`, 'error');
+        showError(`Error: ${error.message}`);
+      }
+    }
+
+    // Start test when DOM is ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', loadPDF);
+    } else {
+      loadPDF();
+    }
+
+    // Timeout fallback
+    setTimeout(() => {
+      if (statusEl.textContent === 'Loading PDF...') {
+        log('Timeout - no response received', 'error');
+        statusEl.textContent = 'Timeout';
+        statusEl.style.color = '#ffc107';
+      }
+    }, 10000);
+  </script>
+</body>
+</html>

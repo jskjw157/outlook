@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TC-5: openBrowserWindow API Test</title>
+  <!-- Office.js API -->
+  <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .header {
+      background: #6f42c1;
+      color: white;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .status {
+      padding: 10px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+      font-size: 12px;
+    }
+    .status span { font-weight: bold; }
+    .api-info {
+      padding: 12px;
+      margin: 12px;
+      background: #e9ecef;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .api-info code {
+      background: #dee2e6;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: 'Consolas', monospace;
+    }
+    .test-buttons {
+      padding: 12px;
+    }
+    .test-btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 10px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: white;
+      transition: all 0.2s;
+    }
+    .test-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    .test-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .test-btn.primary { background: #6f42c1; }
+    .test-btn.secondary { background: #007bff; }
+    .test-btn.warning { background: #fd7e14; }
+    .result-box {
+      padding: 12px;
+      margin: 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: none;
+    }
+    .result-box.success {
+      background: #d4edda;
+      border: 1px solid #c3e6cb;
+      color: #155724;
+    }
+    .result-box.error {
+      background: #f8d7da;
+      border: 1px solid #f5c6cb;
+      color: #721c24;
+    }
+    .result-box.info {
+      background: #cce5ff;
+      border: 1px solid #b8daff;
+      color: #004085;
+    }
+    .log-container {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: 'Consolas', monospace;
+      font-size: 11px;
+      padding: 12px;
+      margin: 12px;
+      border-radius: 4px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .log-entry { margin: 2px 0; }
+    .log-error { color: #f48771; }
+    .log-success { color: #89d185; }
+    .log-info { color: #6a9955; }
+    .log-warn { color: #dcdcaa; }
+  </style>
+</head>
+<body>
+  <div class="header">TC-5: openBrowserWindow API Test</div>
+  <div class="status">
+    <div>Purpose: <span>Test Office.context.ui.openBrowserWindow for PDF viewing fallback</span></div>
+    <div>Office.js Status: <span id="officeStatus">Initializing...</span></div>
+    <div>API Available: <span id="apiStatus">Checking...</span></div>
+  </div>
+
+  <div class="api-info">
+    <strong>API:</strong> <code>Office.context.ui.openBrowserWindow(url)</code><br/>
+    <strong>Purpose:</strong> Opens URL in external browser (useful when in-app PDF rendering fails)<br/>
+    <strong>Requirement:</strong> OpenBrowserWindowApi 1.1<br/>
+    <strong>Mobile Support:</strong> iOS ✅ / Android ✅ (with ReadWriteItem permission)
+  </div>
+
+  <div id="resultBox" class="result-box"></div>
+
+  <div class="test-buttons">
+    <button id="btnTestPdf" class="test-btn primary" onclick="openPdfInBrowser()" disabled>
+      Test 1: Open PDF in External Browser
+    </button>
+    <button id="btnTestGoogle" class="test-btn secondary" onclick="openGoogleDocs()" disabled>
+      Test 2: Open Google Docs Viewer
+    </button>
+    <button id="btnTestFallback" class="test-btn warning" onclick="testFallback()">
+      Test 3: Fallback (window.open)
+    </button>
+  </div>
+
+  <div class="log-container" id="logContainer"></div>
+
+  <script>
+    // PDF URLs
+    const PDF_CORS_URL = window.PDF_SERVER_URL || 'http://localhost:3001/pdf/cors-enabled/sample.pdf';
+    const GOOGLE_DOCS_VIEWER = 'https://docs.google.com/viewer?url=';
+
+    const officeStatusEl = document.getElementById('officeStatus');
+    const apiStatusEl = document.getElementById('apiStatus');
+    const resultBox = document.getElementById('resultBox');
+    const logContainer = document.getElementById('logContainer');
+    const btnTestPdf = document.getElementById('btnTestPdf');
+    const btnTestGoogle = document.getElementById('btnTestGoogle');
+
+    function log(message, type = 'info') {
+      const entry = document.createElement('div');
+      entry.className = `log-entry log-${type}`;
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+      console.log(`[TC-5] ${message}`);
+    }
+
+    function showResult(message, type = 'info') {
+      resultBox.textContent = message;
+      resultBox.className = `result-box ${type}`;
+      resultBox.style.display = 'block';
+    }
+
+    // Initialize Office.js
+    Office.onReady((info) => {
+      log(`Office.js ready - Host: ${info.host || 'Browser'}`, 'success');
+      officeStatusEl.textContent = info.host ? `Connected (${info.host})` : 'Browser Mode';
+      officeStatusEl.style.color = info.host ? '#28a745' : '#fd7e14';
+
+      // Check if openBrowserWindow API is available
+      checkApiAvailability();
+    });
+
+    function checkApiAvailability() {
+      log('Checking openBrowserWindow API availability...');
+
+      try {
+        if (Office.context && Office.context.ui && typeof Office.context.ui.openBrowserWindow === 'function') {
+          log('openBrowserWindow API is available!', 'success');
+          apiStatusEl.textContent = 'Available ✅';
+          apiStatusEl.style.color = '#28a745';
+
+          // Enable test buttons
+          btnTestPdf.disabled = false;
+          btnTestGoogle.disabled = false;
+
+          // Check requirement set
+          if (Office.context.requirements && Office.context.requirements.isSetSupported) {
+            const supported = Office.context.requirements.isSetSupported('OpenBrowserWindowApi', '1.1');
+            log(`OpenBrowserWindowApi 1.1 supported: ${supported}`, supported ? 'success' : 'warn');
+          }
+        } else {
+          log('openBrowserWindow API not available', 'error');
+          apiStatusEl.textContent = 'Not Available ❌';
+          apiStatusEl.style.color = '#dc3545';
+          showResult('openBrowserWindow API is not available in this context. This may be due to running in browser mode or insufficient permissions.', 'error');
+        }
+      } catch (error) {
+        log(`Error checking API: ${error.message}`, 'error');
+        apiStatusEl.textContent = 'Error';
+        apiStatusEl.style.color = '#dc3545';
+      }
+
+      // Log platform info
+      if (Office.context) {
+        log(`Platform: ${Office.context.platform || 'Unknown'}`);
+        log(`Host: ${Office.context.host || 'Unknown'}`);
+      }
+    }
+
+    // Test 1: Open PDF directly in external browser
+    function openPdfInBrowser() {
+      log('Test 1: Opening PDF in external browser...');
+      log(`URL: ${PDF_CORS_URL}`);
+
+      try {
+        Office.context.ui.openBrowserWindow(PDF_CORS_URL);
+        log('openBrowserWindow called successfully', 'success');
+        showResult('External browser should open with PDF. Check if the PDF is displayed correctly.', 'success');
+      } catch (error) {
+        log(`Error: ${error.message}`, 'error');
+        showResult(`Failed to open browser: ${error.message}`, 'error');
+      }
+    }
+
+    // Test 2: Open PDF via Google Docs Viewer
+    function openGoogleDocs() {
+      // Note: Google Docs Viewer requires publicly accessible URL
+      const publicPdfUrl = 'https://www.w3.org/WAI/WCAG21/Techniques/pdf/img/table-word.pdf';
+      const viewerUrl = GOOGLE_DOCS_VIEWER + encodeURIComponent(publicPdfUrl);
+
+      log('Test 2: Opening Google Docs Viewer...');
+      log(`Viewer URL: ${viewerUrl.substring(0, 60)}...`);
+
+      try {
+        Office.context.ui.openBrowserWindow(viewerUrl);
+        log('openBrowserWindow called successfully', 'success');
+        showResult('Google Docs Viewer should open. This tests external PDF rendering services.', 'success');
+      } catch (error) {
+        log(`Error: ${error.message}`, 'error');
+        showResult(`Failed to open browser: ${error.message}`, 'error');
+      }
+    }
+
+    // Test 3: Fallback using window.open
+    function testFallback() {
+      log('Test 3: Testing window.open fallback...');
+      log(`URL: ${PDF_CORS_URL}`);
+
+      try {
+        const newWindow = window.open(PDF_CORS_URL, '_blank');
+        if (newWindow) {
+          log('window.open succeeded', 'success');
+          showResult('window.open fallback worked. A new tab/window should have opened.', 'success');
+        } else {
+          log('window.open was blocked (popup blocker)', 'warn');
+          showResult('window.open was blocked. This is expected behavior on mobile.', 'info');
+        }
+      } catch (error) {
+        log(`Error: ${error.message}`, 'error');
+        showResult(`window.open failed: ${error.message}`, 'error');
+      }
+    }
+
+    // Log initial info
+    log('TC-5 Test initialized');
+    log(`User Agent: ${navigator.userAgent.substring(0, 50)}...`);
+  </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+/**
+ * PDF Test Server for Outlook Mobile Add-in PoC
+ *
+ * Three endpoints with different CORS configurations:
+ * - Server A (/pdf/cors-enabled): Full CORS headers for PDF.js
+ * - Server B (/pdf/no-cors): No CORS headers (default)
+ * - Server C (/pdf/iframe-blocked): CORS enabled but X-Frame-Options: DENY
+ */
+
+const express = require('express');
+const path = require('path');
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+// Middleware to log requests
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  next();
+});
+
+/**
+ * Server A: Full CORS headers (for PDF.js)
+ * Path: /pdf/cors-enabled/:filename
+ */
+app.get('/pdf/cors-enabled/:filename', (req, res) => {
+  const { filename } = req.params;
+  const filePath = path.join(__dirname, 'pdfs', filename);
+
+  // Full CORS headers required for PDF.js
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Encoding, Content-Length, Content-Range',
+    'Content-Type': 'application/pdf',
+    'Cache-Control': 'public, max-age=3600'
+  });
+
+  res.sendFile(filePath, (err) => {
+    if (err) {
+      console.error(`Error sending file: ${err.message}`);
+      res.status(404).send('PDF not found');
+    }
+  });
+});
+
+// Preflight handler for Server A
+app.options('/pdf/cors-enabled/:filename', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Encoding, Content-Length, Content-Range',
+    'Access-Control-Max-Age': '86400'
+  });
+  res.status(204).send();
+});
+
+/**
+ * Server B: No CORS headers (default Express behavior)
+ * Path: /pdf/no-cors/:filename
+ */
+app.get('/pdf/no-cors/:filename', (req, res) => {
+  const { filename } = req.params;
+  const filePath = path.join(__dirname, 'pdfs', filename);
+
+  // No CORS headers - will cause CORS error in browser
+  res.set({
+    'Content-Type': 'application/pdf'
+  });
+
+  res.sendFile(filePath, (err) => {
+    if (err) {
+      console.error(`Error sending file: ${err.message}`);
+      res.status(404).send('PDF not found');
+    }
+  });
+});
+
+/**
+ * Server C: CORS enabled but iframe blocked
+ * Path: /pdf/iframe-blocked/:filename
+ */
+app.get('/pdf/iframe-blocked/:filename', (req, res) => {
+  const { filename } = req.params;
+  const filePath = path.join(__dirname, 'pdfs', filename);
+
+  // CORS enabled but X-Frame-Options blocks iframe embedding
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Encoding, Content-Length, Content-Range',
+    'Content-Type': 'application/pdf',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "frame-ancestors 'none'"
+  });
+
+  res.sendFile(filePath, (err) => {
+    if (err) {
+      console.error(`Error sending file: ${err.message}`);
+      res.status(404).send('PDF not found');
+    }
+  });
+});
+
+// Preflight handler for Server C
+app.options('/pdf/iframe-blocked/:filename', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Max-Age': '86400'
+  });
+  res.status(204).send();
+});
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    endpoints: {
+      corsEnabled: '/pdf/cors-enabled/:filename',
+      noCors: '/pdf/no-cors/:filename',
+      iframeBlocked: '/pdf/iframe-blocked/:filename'
+    }
+  });
+});
+
+// Root endpoint with API documentation
+app.get('/', (req, res) => {
+  res.send(`
+    <html>
+      <head><title>PDF Test Server</title></head>
+      <body>
+        <h1>PDF Test Server for Outlook Mobile Add-in PoC</h1>
+        <h2>Endpoints:</h2>
+        <ul>
+          <li><strong>Server A (CORS Enabled):</strong> <code>/pdf/cors-enabled/:filename</code></li>
+          <li><strong>Server B (No CORS):</strong> <code>/pdf/no-cors/:filename</code></li>
+          <li><strong>Server C (iframe Blocked):</strong> <code>/pdf/iframe-blocked/:filename</code></li>
+        </ul>
+        <h2>Test URLs:</h2>
+        <ul>
+          <li><a href="/pdf/cors-enabled/sample.pdf">/pdf/cors-enabled/sample.pdf</a></li>
+          <li><a href="/pdf/no-cors/sample.pdf">/pdf/no-cors/sample.pdf</a></li>
+          <li><a href="/pdf/iframe-blocked/sample.pdf">/pdf/iframe-blocked/sample.pdf</a></li>
+        </ul>
+        <h2>Health Check:</h2>
+        <p><a href="/health">/health</a></p>
+      </body>
+    </html>
+  `);
+});
+
+app.listen(PORT, () => {
+  console.log(`
+========================================
+  PDF Test Server running on port ${PORT}
+========================================
+
+Endpoints:
+  - Server A (CORS):    http://localhost:${PORT}/pdf/cors-enabled/:filename
+  - Server B (No CORS): http://localhost:${PORT}/pdf/no-cors/:filename
+  - Server C (Blocked): http://localhost:${PORT}/pdf/iframe-blocked/:filename
+
+Health check: http://localhost:${PORT}/health
+  `);
+});

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TC-4: PDF.js With CORS Test</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .header {
+      background: #007bff;
+      color: white;
+      padding: 10px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .status {
+      padding: 10px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+      font-size: 12px;
+    }
+    .status span { font-weight: bold; }
+    .success-box {
+      background: #d4edda;
+      border: 1px solid #c3e6cb;
+      color: #155724;
+      padding: 12px;
+      margin: 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: none;
+    }
+    .error-box {
+      background: #f8d7da;
+      border: 1px solid #f5c6cb;
+      color: #721c24;
+      padding: 12px;
+      margin: 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      display: none;
+    }
+    .canvas-container {
+      width: 100%;
+      padding: 12px;
+      overflow: auto;
+      background: #f0f0f0;
+    }
+    #pdf-canvas {
+      display: block;
+      margin: 0 auto;
+      border: 1px solid #dee2e6;
+      background: white;
+    }
+    .pdf-info {
+      text-align: center;
+      padding: 8px;
+      font-size: 12px;
+      color: #666;
+    }
+    .log-container {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: 'Consolas', monospace;
+      font-size: 11px;
+      padding: 12px;
+      margin: 12px;
+      border-radius: 4px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .log-entry { margin: 2px 0; }
+    .log-error { color: #f48771; }
+    .log-success { color: #89d185; }
+    .log-info { color: #6a9955; }
+  </style>
+</head>
+<body>
+  <div class="header">TC-4: PDF.js With CORS Test</div>
+  <div class="status">
+    <div>Expected: <span style="color: #28a745;">PASS</span> (CORS headers allow cross-origin PDF)</div>
+    <div>Load Status: <span id="loadStatus">Initializing PDF.js...</span></div>
+  </div>
+
+  <div id="successBox" class="success-box"></div>
+  <div id="errorBox" class="error-box"></div>
+
+  <div class="canvas-container">
+    <canvas id="pdf-canvas"></canvas>
+    <div id="pdfInfo" class="pdf-info"></div>
+  </div>
+
+  <div class="log-container" id="logContainer"></div>
+
+  <script type="module">
+    // PDF Server URL - CORS-enabled endpoint
+    const PDF_URL = window.PDF_SERVER_URL || 'http://localhost:3001/pdf/cors-enabled/sample.pdf';
+
+    const statusEl = document.getElementById('loadStatus');
+    const successBox = document.getElementById('successBox');
+    const errorBox = document.getElementById('errorBox');
+    const logContainer = document.getElementById('logContainer');
+    const pdfInfo = document.getElementById('pdfInfo');
+
+    function log(message, type = 'info') {
+      const entry = document.createElement('div');
+      entry.className = `log-entry log-${type}`;
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+      console.log(`[TC-4] ${message}`);
+    }
+
+    function showSuccess(message) {
+      successBox.textContent = message;
+      successBox.style.display = 'block';
+      statusEl.textContent = 'Success';
+      statusEl.style.color = '#28a745';
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.style.display = 'block';
+      statusEl.textContent = 'Failed';
+      statusEl.style.color = '#dc3545';
+    }
+
+    async function loadPDF() {
+      log('Test started - PDF.js With CORS');
+      log(`PDF URL: ${PDF_URL}`);
+      log(`User Agent: ${navigator.userAgent.substring(0, 50)}...`);
+
+      try {
+        // Import PDF.js
+        const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs');
+        log('PDF.js library loaded', 'success');
+
+        // Set worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
+        log('Worker configured');
+
+        statusEl.textContent = 'Loading PDF...';
+        log('Loading PDF from CORS-enabled endpoint...');
+
+        // Load PDF
+        const loadingTask = pdfjsLib.getDocument(PDF_URL);
+
+        loadingTask.promise.then(async (pdf) => {
+          log(`PDF loaded: ${pdf.numPages} page(s)`, 'success');
+
+          // Get first page
+          const page = await pdf.getPage(1);
+          log('Page 1 retrieved', 'success');
+
+          // Calculate scale to fit container width
+          const containerWidth = document.querySelector('.canvas-container').clientWidth - 24;
+          const originalViewport = page.getViewport({ scale: 1 });
+          const scale = Math.min(containerWidth / originalViewport.width, 1.5);
+
+          const viewport = page.getViewport({ scale });
+          log(`Viewport: ${Math.round(viewport.width)}x${Math.round(viewport.height)} (scale: ${scale.toFixed(2)})`);
+
+          // Setup canvas
+          const canvas = document.getElementById('pdf-canvas');
+          const context = canvas.getContext('2d');
+
+          // Support HiDPI screens
+          const outputScale = window.devicePixelRatio || 1;
+          canvas.width = Math.floor(viewport.width * outputScale);
+          canvas.height = Math.floor(viewport.height * outputScale);
+          canvas.style.width = Math.floor(viewport.width) + 'px';
+          canvas.style.height = Math.floor(viewport.height) + 'px';
+
+          const transform = outputScale !== 1
+            ? [outputScale, 0, 0, outputScale, 0, 0]
+            : null;
+
+          // Render page
+          const renderContext = {
+            canvasContext: context,
+            transform: transform,
+            viewport: viewport
+          };
+
+          await page.render(renderContext).promise;
+          log('Page rendered successfully', 'success');
+
+          // Show success
+          showSuccess(`PDF rendered successfully! Pages: ${pdf.numPages}`);
+          pdfInfo.textContent = `Page 1 of ${pdf.numPages} | Scale: ${(scale * 100).toFixed(0)}%`;
+
+          log('Test PASSED: PDF.js with CORS works correctly', 'success');
+
+        }).catch((error) => {
+          log(`Load error: ${error.message}`, 'error');
+          showError(`Failed to load PDF: ${error.message}`);
+          log('Test FAILED: Unable to load PDF', 'error');
+        });
+
+      } catch (error) {
+        log(`Initialization error: ${error.message}`, 'error');
+        showError(`Error: ${error.message}`);
+      }
+    }
+
+    // Start test when DOM is ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', loadPDF);
+    } else {
+      loadPDF();
+    }
+
+    // Timeout fallback
+    setTimeout(() => {
+      if (statusEl.textContent === 'Loading PDF...' || statusEl.textContent === 'Initializing PDF.js...') {
+        log('Timeout - no response received', 'error');
+        statusEl.textContent = 'Timeout';
+        statusEl.style.color = '#ffc107';
+      }
+    }, 15000);
+  </script>
+</body>
+</html>
