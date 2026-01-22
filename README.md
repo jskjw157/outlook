@@ -132,20 +132,19 @@ Endpoints:
 
 로컬 서버를 인터넷에서 접근 가능하게 만듭니다:
 
+**⭐ 중요**: ngrok 무료 플랜은 1개 터널만 지원합니다. PDF 서버는 webpack proxy로 자동 연결되므로 ngrok은 1개만 필요합니다.
+
 ```bash
 # ngrok 설치 (처음 한 번만)
 npm install -g ngrok
 
-# Add-in 서버 터널링
+# Add-in 서버 터널링 (PDF 서버는 자동 프록시됨)
 ngrok http https://localhost:3000
-
-# 다른 터미널에서 PDF 서버 터널링
-ngrok http 3001
 ```
 
 ngrok 출력에서 `Forwarding` URL 복사:
 ```
-Forwarding  https://abc123.ngrok.io -> https://localhost:3000
+Forwarding  https://abc123.ngrok-free.app -> https://localhost:3000
 ```
 
 #### 4-2. 모바일용 인증서 설치

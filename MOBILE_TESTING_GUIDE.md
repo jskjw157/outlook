@@ -121,26 +121,18 @@ ngrok config add-authtoken YOUR_AUTH_TOKEN
 
 ### 3.2 터널 시작
 
-**터미널 1 - Add-in 서버 터널:**
+**⭐ ngrok 무료 플랜은 1개 터널만 지원합니다.**
+
+webpack proxy 설정으로 PDF 서버(3001)가 Add-in 서버(3000)의 `/pdf/*` 경로로 자동 프록시되므로 **ngrok은 1개만 필요합니다.**
+
 ```bash
-ngrok http 3000
+ngrok http https://localhost:3000
 ```
 
 **출력 예시:**
 ```
 Session Status                online
-Forwarding                    https://abc123.ngrok.io -> http://localhost:3000
-```
-
-**터미널 2 - PDF 서버 터널:**
-```bash
-ngrok http 3001
-```
-
-**출력 예시:**
-```
-Session Status                online
-Forwarding                    https://xyz789.ngrok.io -> http://localhost:3001
+Forwarding                    https://abc123.ngrok-free.app -> https://localhost:3000
 ```
 
 ### 3.3 URL 기록
@@ -148,9 +140,9 @@ Forwarding                    https://xyz789.ngrok.io -> http://localhost:3001
 생성된 ngrok URL을 기록해 둡니다:
 
 ```
-Add-in 서버: https://abc123.ngrok.io
-PDF 서버: https://xyz789.ngrok.io
-Manifest URL: https://abc123.ngrok.io/manifest.xml
+Add-in 서버: https://abc123.ngrok-free.app
+PDF 서버: https://abc123.ngrok-free.app/pdf/...  (자동 프록시)
+Manifest URL: https://abc123.ngrok-free.app/manifest.xml
 ```
 
 ### 3.4 manifest.xml URL 업데이트
