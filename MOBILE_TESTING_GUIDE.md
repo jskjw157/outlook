@@ -103,6 +103,53 @@ Endpoints:
 | http://localhost:3001/health | JSON 상태 응답 |
 | http://localhost:3001/pdf/cors-enabled/sample.pdf | PDF 다운로드/표시 |
 
+### 2.5 webpack 설정 (ngrok 사용 시 필수)
+
+ngrok 등 외부 URL로 접근 시 "Invalid Host header" 에러를 방지하려면 `webpack.config.js`에 `allowedHosts` 설정이 필요합니다.
+
+#### webpack.config.js 수정
+
+`outlook-mobile-pdf-poc/webpack.config.js` 파일의 `devServer` 섹션에 다음 설정 추가:
+
+```javascript
+devServer: {
+  headers: {
+    "Access-Control-Allow-Origin": "*",
+  },
+  server: {
+    type: "https",
+    options: await getHttpsOptions(),
+  },
+  port: 3000,
+  allowedHosts: 'all', // ← ngrok 등 모든 호스트 허용
+  proxy: [
+    {
+      context: ['/pdf'],
+      target: 'http://localhost:3001',
+      changeOrigin: true,
+    },
+  ],
+},
+```
+
+#### ⚠️ 중요: 서버 재시작 필수
+
+설정 변경 후 **반드시 Add-in 서버를 재시작**해야 적용됩니다:
+
+```bash
+# 터미널에서 Ctrl+C로 서버 종료 후
+npm run dev-server
+```
+
+#### 보안 참고사항
+
+- `allowedHosts: 'all'`은 모든 호스트 접근을 허용하므로 **개발 환경에서만 사용**
+- 프로덕션 환경에서는 특정 도메인만 허용:
+  ```javascript
+  allowedHosts: ['your-domain.com', '.your-domain.com']
+  ```
+- webpack 공식 문서에서는 DNS rebinding 공격 위험으로 'all' 사용을 권장하지 않지만, 로컬 개발 테스트에서는 안전함
+
 ---
 
 ## 3. ngrok 터널 설정
@@ -147,17 +194,45 @@ Manifest URL: https://abc123.ngrok-free.app/manifest.xml
 
 ### 3.4 manifest.xml URL 업데이트
 
-테스트 전에 `manifest.xml`의 localhost URL을 ngrok URL로 변경해야 합니다:
+테스트 전에 `manifest.xml`의 **모든 localhost:3000 URL**을 ngrok URL로 변경해야 합니다.
+
+#### 자동 변경 (권장)
+
+텍스트 에디터에서 Find & Replace 기능 사용:
+
+- **Find**: `https://localhost:3000`
+- **Replace**: `https://abc123.ngrok-free.app` (본인의 ngrok URL)
+
+#### 수동 변경 위치 (총 12곳)
 
 ```xml
-<!-- 변경 전 -->
-<SourceLocation DefaultValue="https://localhost:3000/taskpane.html"/>
+<!-- 1. 아이콘 URL (12-13줄) -->
+<IconUrl DefaultValue="https://abc123.ngrok-free.app/assets/icon-64.png"/>
+<HighResolutionIconUrl DefaultValue="https://abc123.ngrok-free.app/assets/icon-128.png"/>
 
-<!-- 변경 후 -->
-<SourceLocation DefaultValue="https://abc123.ngrok.io/taskpane.html"/>
+<!-- 2. 지원 URL (14줄) -->
+<SupportUrl DefaultValue="https://abc123.ngrok-free.app"/>
+
+<!-- 3. 앱 도메인 (16줄) -->
+<AppDomain>https://abc123.ngrok-free.app</AppDomain>
+
+<!-- 4. 데스크톱 소스 (29줄) -->
+<SourceLocation DefaultValue="https://abc123.ngrok-free.app/taskpane.html"/>
+
+<!-- 5-9. Resources 이미지 (104-108줄) -->
+<bt:Image id="Icon.16x16" DefaultValue="https://abc123.ngrok-free.app/assets/icon-16.png"/>
+<!-- ... 5개 이미지 -->
+
+<!-- 10-11. Resources URL (111-112줄) -->
+<bt:Url id="Commands.Url" DefaultValue="https://abc123.ngrok-free.app/commands.html" />
+<bt:Url id="Taskpane.Url" DefaultValue="https://abc123.ngrok-free.app/taskpane.html" />
 ```
 
-**또는** webpack dev-server가 자동으로 처리하므로 manifest.xml을 직접 수정하지 않아도 됩니다.
+#### ⚠️ 주의사항
+
+- ngrok을 재시작하면 URL이 변경되므로 manifest.xml도 다시 수정 필요
+- ngrok 무료 플랜은 8시간마다 재시작되어 URL 변경됨
+- 테스트 중 URL 변경 시 Outlook에서 Add-in 제거 후 재사이드로드 필요
 
 ---
 
@@ -202,7 +277,9 @@ ls ~/.office-addin-dev-certs
    - 경고 확인하고 "계속"
 
 #### 확인 방법
-Safari에서 `https://abc123.ngrok.io/taskpane.html` 접속하여 보안 경고 없이 페이지가 로드되는지 확인
+Safari에서 `https://abc123.ngrok-free.app/taskpane.html` 접속하여 보안 경고 없이 페이지가 로드되는지 확인
+
+**참고:** ngrok URL은 ngrok의 HTTPS 인증서를 사용하므로 추가 인증서 설정 없이 접속 가능합니다. localhost 인증서는 ngrok이 localhost:3000으로 프록시할 때 필요합니다.
 
 ### 4.3 Android 인증서 설치
 
@@ -225,7 +302,7 @@ Safari에서 `https://abc123.ngrok.io/taskpane.html` 접속하여 보안 경고 
 7. 잠금화면 비밀번호 입력
 
 #### 확인 방법
-Chrome에서 `https://abc123.ngrok.io/taskpane.html` 접속하여 페이지가 정상 로드되는지 확인
+Chrome에서 `https://abc123.ngrok-free.app/taskpane.html` 접속하여 페이지가 정상 로드되는지 확인
 
 ---
 
@@ -241,7 +318,7 @@ Chrome에서 `https://abc123.ngrok.io/taskpane.html` 접속하여 페이지가 �
 6. **"사용자 지정 추가 기능 추가"** > **"URL에서 추가"**
 7. **Manifest URL 입력**:
    ```
-   https://abc123.ngrok.io/manifest.xml
+   https://abc123.ngrok-free.app/manifest.xml
    ```
 8. **"확인"** 또는 **"추가"** 탭
 
@@ -260,7 +337,7 @@ Chrome에서 `https://abc123.ngrok.io/taskpane.html` 접속하여 페이지가 �
 6. **"사용자 지정 추가 기능 추가"**
 7. **Manifest URL 입력**:
    ```
-   https://abc123.ngrok.io/manifest.xml
+   https://abc123.ngrok-free.app/manifest.xml
    ```
 8. **확인**
 
@@ -506,9 +583,11 @@ Outlook 버전: 4.2345.0
 
 - [ ] Node.js 설치됨
 - [ ] npm install 완료
+- [ ] webpack.config.js에 `allowedHosts: 'all'` 설정 추가
 - [ ] Add-in 서버 실행 중 (https://localhost:3000)
 - [ ] PDF 서버 실행 중 (http://localhost:3001)
-- [ ] ngrok 터널 2개 활성화
+- [ ] ngrok 터널 1개 활성화 (https://localhost:3000 → ngrok URL)
+- [ ] manifest.xml의 모든 localhost URL을 ngrok URL로 변경
 - [ ] 모바일 디바이스에 인증서 설치 완료
 - [ ] Outlook 앱에 Add-in 사이드로드 완료
 - [ ] 디버깅 도구 준비 (Safari/Chrome DevTools)
