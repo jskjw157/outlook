@@ -216,7 +216,91 @@ curl -X OPTIONS -H "Origin: https://localhost:3000" \
 
 ---
 
-## 8. Unexpected Discoveries
+## 8. TC-6 Memory Stress Test 학습 내용
+
+### Stream IO와 메모리 관리
+
+**ReadableStream 패턴**:
+```javascript
+const response = await fetch(url);
+const reader = response.body.getReader();
+
+try {
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    // 청크 처리
+    chunks.push(value);
+    loadedBytes += value.length;
+  }
+} finally {
+  // 중요: 스트림 Lock 해제
+  reader.releaseLock();
+}
+```
+
+**핵심 발견**: `reader.releaseLock()`을 finally 블록에서 호출하지 않으면 메모리 누수 발생.
+
+### 서버 사이드 스트림 종료 처리
+
+**문제**: 클라이언트가 연결을 끊어도 서버가 계속 데이터 전송 시도.
+
+**해결책**:
+```javascript
+let aborted = false;
+res.on('close', () => {
+  aborted = true;
+});
+
+const sendChunk = () => {
+  if (aborted) return; // 중단
+  // ... 데이터 전송
+};
+```
+
+### Path Traversal 보안
+
+**취약점**: `req.params.filename`을 직접 사용하면 `../../../etc/passwd` 공격 가능.
+
+**해결책**:
+```javascript
+if (!/^[a-zA-Z0-9._-]+\.pdf$/i.test(filename)) {
+  return res.status(400).json({ error: 'Invalid filename' });
+}
+const safeFilename = path.basename(filename);
+```
+
+### 메모리 API 크로스 플랫폼 제한
+
+**발견**: `performance.memory`는 Chrome 계열에서만 지원.
+
+**대응**:
+```javascript
+if (performance.memory) {
+  const used = performance.memory.usedJSHeapSize;
+  log(`Memory: ${(used/1024/1024).toFixed(2)}MB`);
+} else {
+  log(`Memory API not available - tracking loaded bytes only`);
+}
+```
+
+### Microsoft Office Add-in 리소스 제한
+
+**문서 확인 결과**:
+- Desktop (Windows/Mac): CPU 90% (5초 3회), 메모리 80% 초과 시 경고
+- **모바일**: 공식 제한 없음 - OS 레벨 WebView 제한에 의존
+
+---
+
+## 9. Unexpected Discoveries
+
+### 의도적인 메모리 2배 소비
+
+**상황**: TC-6에서 `chunks.push(value)`로 청크를 배열에 저장하면서 데이터를 중복 보관.
+
+**이유**: 의도적인 설계. 스트레스 테스트 목적으로 메모리 사용량을 극대화하기 위함.
+
+**참고**: 프로덕션 코드에서는 청크를 즉시 처리하고 참조를 해제해야 함.
 
 ### embed vs iframe on iOS
 
@@ -238,11 +322,13 @@ curl -X OPTIONS -H "Origin: https://localhost:3000" \
 
 ---
 
-## 9. Tools That Helped
+## 10. Tools That Helped
 
 | Tool | Purpose | Notes |
 |------|---------|-------|
 | Playwright MCP | Browser automation testing | Great for automated test verification |
+| Playwright E2E | TC-6 E2E 테스트 (31개) | https + ignoreHTTPSErrors 설정 필수 |
+| Jest + Supertest | 서버 유닛 테스트 (33개) | buffer() 파서로 바이너리 응답 처리 |
 | Context7 | Documentation lookup | PDF.js examples were helpful |
 | ngrok | Tunnel for mobile testing | Free tier has session limits |
 | office-addin-dev-certs | HTTPS certificates | Works well with mobile |
@@ -250,7 +336,7 @@ curl -X OPTIONS -H "Origin: https://localhost:3000" \
 
 ---
 
-## 10. Recommendations for Future Work
+## 11. Recommendations for Future Work
 
 1. **Consider Azure deployment** for stable mobile testing URLs (no ngrok timeout)
 2. **Add automated mobile tests** using BrowserStack or similar

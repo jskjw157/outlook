@@ -123,7 +123,7 @@ The TC-6 E2E test suite includes **31 comprehensive tests** covering:
 ## Test Execution Flow
 
 ```
-1. Navigate to /src/testcases/tc6-memory-stress.html
+1. Navigate to /testcases/tc6-memory-stress.html
 2. Wait for page to load and initialize
 3. Verify initial state
 4. Test UI interactions
@@ -169,7 +169,8 @@ Key configuration in `playwright.config.ts`:
   workers: 1,               // Sequential execution
   retries: 0,               // No retries locally
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: 'https://localhost:3000',
+    ignoreHTTPSErrors: true,  // 자체 서명 인증서 허용
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   }
@@ -191,7 +192,7 @@ For GitHub Actions or Azure DevOps:
   run: npm run dev-server &
 
 - name: Wait for server
-  run: npx wait-on http://localhost:3000
+  run: npx wait-on https://localhost:3000 --httpTimeout 60000
 
 - name: Run E2E tests
   run: npm run test:e2e
@@ -256,7 +257,7 @@ npx playwright --version
 npx playwright install --dry-run
 
 # Generate test code (codegen)
-npx playwright codegen http://localhost:3000/src/testcases/tc6-memory-stress.html
+npx playwright codegen https://localhost:3000/testcases/tc6-memory-stress.html
 
 # Show trace viewer
 npx playwright show-trace test-results/artifacts/trace.zip

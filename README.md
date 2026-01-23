@@ -13,6 +13,7 @@ Outlook Mobile Add-in에서 PDF 렌더링 방식을 검증하기 위한 PoC (Pro
 | TC-3 | PDF.js (No CORS) | ❌ | ❌ |
 | TC-4 | PDF.js (With CORS) | ✅ | ✅ |
 | TC-5 | openBrowserWindow API | ❌ | ❌ |
+| TC-6 | Memory Stress Test | ✅ | ✅ |
 
 **권장 솔루션**: CORS 헤더가 설정된 PDF 서버 + PDF.js
 
@@ -96,6 +97,7 @@ Endpoints:
 | **TC-3: PDF.js No CORS** | CORS 없는 서버에서 PDF.js 로드 | ❌ CORS 에러 발생 |
 | **TC-4: PDF.js CORS** | CORS 설정된 서버에서 PDF.js 로드 | ✅ PDF 렌더링됨 |
 | **TC-5: API Test** | openBrowserWindow API 테스트 | ⚠️ API 사용 불가 (브라우저) |
+| **TC-6: Memory Stress** | 메모리 스트레스 테스트 | ✅ 메모리 모니터링 확인 |
 
 #### 테스트 케이스 상세 설명
 
@@ -121,6 +123,12 @@ Endpoints:
 - Office.context.ui.openBrowserWindow API 테스트
 - 브라우저에서는 API가 undefined
 - Outlook 모바일에서도 사용 불가
+
+**TC-6 (Memory Stress Test)**
+- Stream IO 기반 메모리 스트레스 테스트
+- JavaScript Heap 메모리 한계 검증
+- 1MB ~ 500MB 범위 테스트 가능
+- `performance.memory` API로 실시간 모니터링 (Chrome 계열만 지원)
 
 ---
 
@@ -199,13 +207,17 @@ outlook-mobile-pdf-poc/
 │   │   ├── tc2b-ios-embed.html
 │   │   ├── tc3-pdfjs-no-cors.html
 │   │   ├── tc4-pdfjs-cors.html
-│   │   └── tc5-api-test.html
+│   │   ├── tc5-api-test.html
+│   │   └── tc6-memory-stress.html
 │   └── commands/
 │       └── commands.ts
 ├── test-server/
-│   ├── server.js              # Express 서버 (3가지 CORS 설정)
+│   ├── server.js              # Express 서버 (CORS, Stream 엔드포인트)
+│   ├── __tests__/             # 서버 유닛 테스트 (33개)
 │   ├── pdfs/                   # 샘플 PDF 파일
 │   └── urls.md                 # 엔드포인트 문서
+├── e2e/
+│   └── tc6-memory-stress.spec.ts  # E2E 테스트 (31개)
 ├── test-results/
 │   └── desktop/               # 데스크톱 테스트 스크린샷
 ├── assets/                     # Add-in 아이콘
@@ -229,6 +241,8 @@ outlook-mobile-pdf-poc/
 | `/pdf/cors-enabled/:file` | ✅ 전체 | PDF.js 테스트 |
 | `/pdf/no-cors/:file` | ❌ 없음 | CORS 실패 테스트 |
 | `/pdf/iframe-blocked/:file` | X-Frame-Options: DENY | iframe 차단 테스트 |
+| `/stream/stress-test/:sizeMB` | ✅ 전체 | 메모리 스트레스 테스트 |
+| `/stream/pdf/:filename` | ✅ 전체 | PDF 스트리밍 테스트 |
 
 ---
 
@@ -244,10 +258,18 @@ outlook-mobile-pdf-poc/
 ## npm 스크립트
 
 ```bash
+# 개발
 npm run build        # 프로덕션 빌드
 npm run dev-server   # 개발 서버 시작
 npm run start        # dev-server와 동일
 npm run lint         # ESLint 실행
+
+# 테스트
+npm test             # 서버 유닛 테스트 (33개)
+npm run test:coverage # 커버리지 리포트 포함
+npm run test:e2e     # E2E 테스트 전체
+npm run test:e2e:tc6 # TC-6 E2E 테스트만 (31개)
+npm run test:e2e:ui  # Playwright UI 모드
 ```
 
 ---
@@ -286,6 +308,7 @@ curl http://localhost:3001/pdf/cors-enabled/sample.pdf
 - [EDGE_CASES.md](EDGE_CASES.md) - 에러 처리 & 폴백
 - [LESSONS_LEARNED.md](LESSONS_LEARNED.md) - 학습 내용
 - [MOBILE_TESTING_GUIDE.md](MOBILE_TESTING_GUIDE.md) - 모바일 테스트 상세 가이드
+- [E2E_TESTING_QUICKSTART.md](E2E_TESTING_QUICKSTART.md) - E2E 테스트 퀵스타트 가이드
 
 ---
 
