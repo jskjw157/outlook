@@ -97,12 +97,7 @@ module.exports = async (env, options) => {
       allowedHosts: 'all', // ngrok 등 모든 호스트 허용
       proxy: [
         {
-          context: ['/pdf'],
-          target: 'http://localhost:3001',
-          changeOrigin: true,
-        },
-        {
-          context: ['/stream'],
+          context: ['/pdf', '/stream', '/api'],
           target: 'http://localhost:3001',
           changeOrigin: true,
         },
