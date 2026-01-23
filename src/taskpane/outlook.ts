@@ -13,28 +13,41 @@ declare global {
   }
 }
 
+// CRITICAL: Set up global functions IMMEDIATELY (before Office.onReady)
+// This ensures buttons work even if Office.js fails to initialize
+window.loadTest = loadTest;
+window.showMenu = showMenu;
+
+// Initialize UI immediately on DOMContentLoaded
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('[DOM] Content loaded, initializing UI');
+  initializeUI();
+});
+
+// Office.js ready - update platform info if available
 Office.onReady((info) => {
   console.log('[Office.js] Ready');
   console.log('[Office.js] Host:', info.host);
 
-  if (info.host === Office.HostType.Outlook) {
-    initializeUI();
-  } else {
-    // For testing in browser without Outlook
-    console.log('[Office.js] Not running in Outlook, initializing anyway for testing');
-    initializeUI();
-  }
+  // Update platform display with Office context info
+  const platform = detectPlatform();
+  updatePlatformDisplay(platform);
 });
+
+// Fallback: If Office.onReady doesn't fire within 3 seconds
+setTimeout(() => {
+  const platformEl = document.getElementById('platform');
+  if (platformEl && platformEl.textContent === 'Detecting...') {
+    console.log('[Fallback] Office.js timeout, using UA detection');
+    const platform = detectPlatform();
+    updatePlatformDisplay(platform);
+  }
+}, 3000);
 
 function initializeUI(): void {
   // Detect and display platform info
   const platform = detectPlatform();
   updatePlatformDisplay(platform);
-
-  // Set up global functions for HTML onclick handlers
-  window.loadTest = loadTest;
-  window.showMenu = showMenu;
-
   console.log('[UI] Initialized');
 }
 
