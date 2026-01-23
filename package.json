@@ -23,7 +23,14 @@
     "start": "office-addin-debugging start manifest.xml",
     "stop": "office-addin-debugging stop manifest.xml",
     "validate": "office-addin-manifest validate manifest.xml",
-    "watch": "webpack --mode development --watch"
+    "watch": "webpack --mode development --watch",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:debug": "playwright test --debug",
+    "test:e2e:report": "playwright show-report test-results/playwright-report",
+    "test:e2e:tc6": "playwright test tc6-memory-stress.spec.ts",
+    "playwright:install": "playwright install --with-deps"
   },
   "dependencies": {
     "core-js": "^3.36.0",
@@ -33,6 +40,8 @@
     "@babel/core": "^7.24.0",
     "@babel/preset-env": "^7.25.4",
     "@babel/preset-typescript": "^7.23.3",
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.10.2",
     "@types/office-js": "^1.0.377",
     "@types/office-runtime": "^1.0.35",
     "babel-loader": "^9.1.3",

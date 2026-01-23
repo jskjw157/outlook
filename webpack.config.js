@@ -101,6 +101,11 @@ module.exports = async (env, options) => {
           target: 'http://localhost:3001',
           changeOrigin: true,
         },
+        {
+          context: ['/stream'],
+          target: 'http://localhost:3001',
+          changeOrigin: true,
+        },
       ],
     },
   };

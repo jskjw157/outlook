@@ -9,6 +9,7 @@
 
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 require('dotenv').config();
 
 const app = express();
@@ -115,6 +116,161 @@ app.options('/pdf/iframe-blocked/:filename', (req, res) => {
   res.status(204).send();
 });
 
+/**
+ * =====================================================
+ * TC-6: Memory Stress Test Endpoints
+ * =====================================================
+ */
+
+/**
+ * Stream dummy data for memory stress testing
+ * Path: /stream/stress-test/:sizeMB
+ */
+app.get('/stream/stress-test/:sizeMB', (req, res) => {
+  const sizeMB = parseInt(req.params.sizeMB, 10);
+
+  if (isNaN(sizeMB) || sizeMB < 1 || sizeMB > 500) {
+    return res.status(400).json({ error: 'Size must be between 1 and 500 MB' });
+  }
+
+  const chunkSize = 1024 * 1024; // 1MB chunks
+  const totalBytes = sizeMB * 1024 * 1024;
+
+  console.log(`[Stream] Starting stress test: ${sizeMB} MB`);
+
+  res.set({
+    'Content-Type': 'application/octet-stream',
+    'Content-Length': totalBytes,
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-cache'
+  });
+
+  let sentBytes = 0;
+  let aborted = false;
+
+  // Handle client disconnect (memory leak fix)
+  res.on('close', () => {
+    if (!aborted && sentBytes < totalBytes) {
+      aborted = true;
+      console.log(`[Stream] Client disconnected: ${sizeMB}MB (sent ${sentBytes} bytes)`);
+    }
+  });
+
+  res.on('error', (err) => {
+    aborted = true;
+    console.error(`[Stream] Error: ${err.message}`);
+  });
+
+  const sendChunk = () => {
+    if (aborted || sentBytes >= totalBytes) {
+      if (!aborted) {
+        res.end();
+        console.log(`[Stream] Completed: ${sizeMB} MB sent`);
+      }
+      return;
+    }
+
+    const remaining = totalBytes - sentBytes;
+    const currentChunkSize = Math.min(chunkSize, remaining);
+
+    // Create dummy buffer filled with 'x'
+    const buffer = Buffer.alloc(currentChunkSize, 'x');
+
+    const canWrite = res.write(buffer);
+    sentBytes += currentChunkSize;
+
+    if (canWrite) {
+      setImmediate(sendChunk);
+    } else {
+      res.once('drain', sendChunk);
+    }
+  };
+
+  sendChunk();
+});
+
+// Preflight for stress test
+app.options('/stream/stress-test/:sizeMB', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Max-Age': '86400'
+  });
+  res.status(204).send();
+});
+
+/**
+ * Stream actual PDF file for memory testing
+ * Path: /stream/pdf/:filename
+ */
+app.get('/stream/pdf/:filename', (req, res) => {
+  const filename = req.params.filename;
+
+  // Path Traversal protection
+  if (!filename || !/^[a-zA-Z0-9._-]+\.pdf$/i.test(filename)) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+
+  // Use basename to prevent path traversal
+  const safeFilename = path.basename(filename);
+  const pdfsDir = path.join(__dirname, 'pdfs');
+  const filePath = path.join(pdfsDir, safeFilename);
+
+  // Verify path doesn't escape pdfs directory
+  const normalizedPath = path.normalize(filePath);
+  if (!normalizedPath.startsWith(pdfsDir)) {
+    return res.status(403).json({ error: 'Access denied' });
+  }
+
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'PDF not found' });
+  }
+
+  const stat = fs.statSync(filePath);
+
+  console.log(`[Stream] Streaming PDF: ${safeFilename} (${stat.size} bytes)`);
+
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Length': stat.size,
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Encoding, Content-Length, Content-Range',
+    'Cache-Control': 'no-cache'
+  });
+
+  const readStream = fs.createReadStream(filePath);
+
+  // Handle stream errors
+  readStream.on('error', (err) => {
+    console.error(`[Stream] Read error: ${err.message}`);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Stream error' });
+    } else {
+      res.end();
+    }
+  });
+
+  // Handle client disconnect
+  res.on('close', () => {
+    readStream.destroy();
+  });
+
+  readStream.pipe(res);
+});
+
+// Preflight for PDF stream
+app.options('/stream/pdf/:filename', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Encoding, Content-Length, Content-Range',
+    'Access-Control-Max-Age': '86400'
+  });
+  res.status(204).send();
+});
+
 // Health check endpoint
 app.get('/health', (req, res) => {
   res.json({
@@ -123,7 +279,9 @@ app.get('/health', (req, res) => {
     endpoints: {
       corsEnabled: '/pdf/cors-enabled/:filename',
       noCors: '/pdf/no-cors/:filename',
-      iframeBlocked: '/pdf/iframe-blocked/:filename'
+      iframeBlocked: '/pdf/iframe-blocked/:filename',
+      streamStressTest: '/stream/stress-test/:sizeMB',
+      streamPdf: '/stream/pdf/:filename'
     }
   });
 });

@@ -39,6 +39,7 @@
         .test-btn.ios { background: #28a745; color: white; }
         .test-btn.pdfjs { background: #007bff; color: white; }
         .test-btn.api { background: #6f42c1; color: white; }
+        .test-btn.stress { background: #ff6b6b; color: white; }
         .platform-info {
             background: #f8f9fa;
             padding: 12px;
@@ -108,6 +109,11 @@
         <p class="section-title">API Test</p>
         <div class="test-buttons">
             <button class="test-btn api" onclick="loadTest('tc5-api-test.html')">TC-5<br/>openBrowserWindow</button>
+        </div>
+
+        <p class="section-title">Performance Test</p>
+        <div class="test-buttons">
+            <button class="test-btn stress" onclick="loadTest('tc6-memory-stress.html')">TC-6<br/>Memory Stress</button>
         </div>
     </div>
 
