@@ -315,31 +315,52 @@ function init() {
 (window as any).runStressTest = runStressTest;
 (window as any).loadRealPdfStream = loadRealPdfStream;
 
-// Initialize on DOMContentLoaded
-document.addEventListener('DOMContentLoaded', () => {
-  console.log('[TC-6] DOMContentLoaded');
+// Main initialization logic
+function onDocumentReady() {
+  console.log('[TC-6] Document ready, readyState:', document.readyState);
 
-  // Try Office.js if available
-  if (typeof Office !== 'undefined' && Office.onReady) {
-    Office.onReady((info) => {
-      console.log('[TC-6] Office.js ready');
-      log(`Office.js ready - Host: ${info.host || 'N/A'}, Platform: ${info.platform || 'N/A'}`, 'success');
-      init();
-    });
+  try {
+    // Try Office.js if available
+    if (typeof Office !== 'undefined' && Office.onReady) {
+      console.log('[TC-6] Office.js detected, calling onReady');
 
-    // Fallback if Office.onReady doesn't fire within 3 seconds
-    setTimeout(() => {
-      const platformEl = document.getElementById('platform');
-      if (platformEl && platformEl.textContent?.includes('Detecting')) {
-        console.log('[TC-6] Office.js timeout, using fallback');
-        log('Office.js timeout - initializing standalone', 'warn');
+      Office.onReady((info) => {
+        console.log('[TC-6] Office.js ready');
+        log(`Office.js ready - Host: ${info.host || 'N/A'}, Platform: ${info.platform || 'N/A'}`, 'success');
         init();
-      }
-    }, 3000);
-  } else {
-    // Office.js not available, initialize immediately
-    console.log('[TC-6] Office.js not available, initializing standalone');
-    log('Office.js not available - standalone mode', 'warn');
+      });
+
+      // Fallback if Office.onReady doesn't fire within 3 seconds
+      setTimeout(() => {
+        const platformEl = document.getElementById('platform');
+        if (platformEl && platformEl.textContent?.includes('Detecting')) {
+          console.log('[TC-6] Office.js timeout, using fallback');
+          log('Office.js timeout - initializing standalone', 'warn');
+          init();
+        }
+      }, 3000);
+    } else {
+      // Office.js not available, initialize immediately
+      console.log('[TC-6] Office.js not available, initializing standalone');
+      log('Office.js not available - standalone mode', 'warn');
+      init();
+    }
+  } catch (e) {
+    // Error during Office.js initialization - still init
+    console.error('[TC-6] Error during initialization:', e);
+    log(`Initialization error: ${e} - continuing anyway`, 'error');
     init();
   }
-});
+}
+
+// CRITICAL: Check if DOMContentLoaded already fired (defer script timing issue)
+// When office.js loads slowly, DOMContentLoaded may fire before this script runs
+if (document.readyState === 'loading') {
+  // DOM still loading, wait for DOMContentLoaded
+  console.log('[TC-6] DOM loading, waiting for DOMContentLoaded');
+  document.addEventListener('DOMContentLoaded', onDocumentReady);
+} else {
+  // DOM already ready (interactive or complete), run immediately
+  console.log('[TC-6] DOM already ready, running immediately');
+  onDocumentReady();
+}
