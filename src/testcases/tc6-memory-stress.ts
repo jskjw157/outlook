@@ -21,15 +21,20 @@ let btnLoad: HTMLButtonElement;
 let btnPdf: HTMLButtonElement;
 let pdfContainerEl: HTMLElement;
 
-// Logging
+// Logging (safe - works even if logContainer not yet initialized)
 function log(msg: string, type: string = 'info') {
+  console.log(`[TC-6] ${msg}`);
+
+  // Try to get logContainer if not yet initialized
+  const container = logContainer || document.getElementById('logContainer');
+  if (!container) return;
+
   const entry = document.createElement('div');
   entry.className = `log-entry log-${type}`;
   const time = new Date().toLocaleTimeString();
   entry.textContent = `[${time}] ${msg}`;
-  logContainer.appendChild(entry);
-  logContainer.scrollTop = logContainer.scrollHeight;
-  console.log(`[TC-6] ${msg}`);
+  container.appendChild(entry);
+  container.scrollTop = container.scrollHeight;
 }
 
 // Memory monitoring
@@ -326,8 +331,8 @@ function onDocumentReady() {
 
       Office.onReady((info) => {
         console.log('[TC-6] Office.js ready');
+        init();  // init first to setup logContainer
         log(`Office.js ready - Host: ${info.host || 'N/A'}, Platform: ${info.platform || 'N/A'}`, 'success');
-        init();
       });
 
       // Fallback if Office.onReady doesn't fire within 3 seconds
@@ -335,21 +340,21 @@ function onDocumentReady() {
         const platformEl = document.getElementById('platform');
         if (platformEl && platformEl.textContent?.includes('Detecting')) {
           console.log('[TC-6] Office.js timeout, using fallback');
+          init();  // init first to setup logContainer
           log('Office.js timeout - initializing standalone', 'warn');
-          init();
         }
       }, 3000);
     } else {
       // Office.js not available, initialize immediately
       console.log('[TC-6] Office.js not available, initializing standalone');
+      init();  // init first to setup logContainer
       log('Office.js not available - standalone mode', 'warn');
-      init();
     }
   } catch (e) {
     // Error during Office.js initialization - still init
     console.error('[TC-6] Error during initialization:', e);
+    init();  // init first to setup logContainer
     log(`Initialization error: ${e} - continuing anyway`, 'error');
-    init();
   }
 }
 
