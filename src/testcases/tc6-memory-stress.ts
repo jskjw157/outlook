@@ -7,9 +7,10 @@
 declare const pdfjsLib: any;
 
 // Global state
-let memoryBlob: Uint8Array | null = null;
+let memoryBlobs: Uint8Array[] = [];  // 누적 저장을 위한 배열
 let pdfDoc: any = null;
 let isLoading = false;
+let totalLoadedMB = 0;  // 총 누적 메모리
 
 // DOM Elements (initialized after DOM ready)
 let logContainer: HTMLElement;
@@ -53,10 +54,10 @@ function updateMemoryUsage(): { used: number; total: number; usedMB: string; tot
   }
 }
 
-// Size control
+// Size control (no upper limit - test until crash)
 function adjustSize(delta: number) {
   let current = parseInt(sizeInput.value) || 50;
-  current = Math.max(1, Math.min(500, current + delta));
+  current = Math.max(1, current + delta);  // 상한 제거
   sizeInput.value = String(current);
   updatePresetButtons(current);
 }
@@ -75,7 +76,10 @@ function updatePresetButtons(size: number) {
 
 // Clear memory
 function clearMemory() {
-  memoryBlob = null;
+  const prevCount = memoryBlobs.length;
+  const prevTotal = totalLoadedMB;
+  memoryBlobs = [];  // 배열 비우기
+  totalLoadedMB = 0;
   if (pdfDoc) {
     pdfDoc.destroy();
     pdfDoc = null;
@@ -83,8 +87,8 @@ function clearMemory() {
   pdfContainerEl.classList.remove('visible');
   progressFill.style.width = '0%';
   progressFill.textContent = '0%';
-  loadedBytesEl.textContent = '0 bytes loaded';
-  log('Memory cleared (GC pending)', 'warn');
+  loadedBytesEl.textContent = '0 bytes loaded (Total: 0MB)';
+  log(`Memory cleared: ${prevCount} chunks, ${prevTotal.toFixed(2)}MB freed (GC pending)`, 'warn');
   updateMemoryUsage();
 }
 
@@ -99,7 +103,8 @@ async function runStressTest() {
   btnLoad.disabled = true;
   btnPdf.disabled = true;
 
-  log(`Starting stress test: ${sizeMB}MB...`);
+  log(`Starting stress test: ${sizeMB}MB (Chunk #${memoryBlobs.length + 1})...`);
+  log(`Current total: ${totalLoadedMB.toFixed(2)}MB in ${memoryBlobs.length} chunks`);
   log(`URL: ${url}`);
 
   const startMem = updateMemoryUsage();
@@ -108,6 +113,7 @@ async function runStressTest() {
   }
 
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  let newBlob: Uint8Array | null = null;
 
   try {
     const response = await fetch(url);
@@ -121,11 +127,11 @@ async function runStressTest() {
 
     log(`Content-Length: ${(contentLength / 1024 / 1024).toFixed(2)}MB`);
 
-    // Pre-allocate buffer - NO double memory usage!
-    memoryBlob = new Uint8Array(contentLength);
+    // Pre-allocate buffer for this chunk
+    newBlob = new Uint8Array(contentLength);
     let receivedLength = 0;
 
-    log(`Buffer pre-allocated: ${sizeMB}MB (1x memory only)`);
+    log(`Buffer pre-allocated: ${sizeMB}MB (adding to existing ${totalLoadedMB.toFixed(2)}MB)`);
 
     while (true) {
       const { done, value } = await reader.read();
@@ -133,23 +139,28 @@ async function runStressTest() {
       if (done) break;
 
       // Write directly to pre-allocated buffer
-      memoryBlob.set(value, receivedLength);
+      newBlob.set(value, receivedLength);
       receivedLength += value.length;
 
       // Update progress
       const percent = Math.round((receivedLength / contentLength) * 100);
       progressFill.style.width = percent + '%';
       progressFill.textContent = percent + '%';
-      loadedBytesEl.textContent = `${(receivedLength / 1024 / 1024).toFixed(2)}MB loaded`;
+      const currentMB = receivedLength / 1024 / 1024;
+      loadedBytesEl.textContent = `${currentMB.toFixed(2)}MB loaded (Total: ${(totalLoadedMB + currentMB).toFixed(2)}MB)`;
 
       // Update memory periodically
-      if (receivedLength % (5 * 1024 * 1024) < value.length) {
+      if (receivedLength % (5 * 1024 / 1024) < value.length) {
         updateMemoryUsage();
       }
     }
 
-    log(`SUCCESS: ${sizeMB}MB loaded into memory`, 'success');
-    log(`Buffer size: ${memoryBlob.length.toLocaleString()} bytes`, 'success');
+    // 성공 시 배열에 추가 (누적)
+    memoryBlobs.push(newBlob);
+    totalLoadedMB += sizeMB;
+
+    log(`SUCCESS: ${sizeMB}MB loaded (Chunk #${memoryBlobs.length})`, 'success');
+    log(`TOTAL: ${totalLoadedMB.toFixed(2)}MB in ${memoryBlobs.length} chunks`, 'success');
 
     const endMem = updateMemoryUsage();
     if (endMem && startMem) {
@@ -157,9 +168,12 @@ async function runStressTest() {
       log(`Memory delta: +${delta}MB`, 'success');
     }
 
+    loadedBytesEl.textContent = `Total: ${totalLoadedMB.toFixed(2)}MB in ${memoryBlobs.length} chunks`;
+
   } catch (error: any) {
     log(`ERROR: ${error.message}`, 'error');
-    log('Memory limit likely exceeded or network error', 'error');
+    log(`CRASH at ${totalLoadedMB.toFixed(2)}MB + ${sizeMB}MB attempt`, 'error');
+    log('Memory limit likely exceeded!', 'error');
     progressFill.style.width = '0%';
     progressFill.textContent = 'Failed';
   } finally {

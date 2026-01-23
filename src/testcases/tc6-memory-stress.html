@@ -202,24 +202,24 @@
   </div>
 
   <div class="info-box">
-    Stream IO를 사용하여 Add-in 메모리에 데이터를 직접 적재합니다.
-    메모리 1x만 사용 (Pre-allocated buffer). 정확한 한계 측정 가능.
+    메모리 누적 테스트: Load 버튼을 여러 번 눌러 메모리가 꽉 찰 때까지 테스트.
+    Clear로 초기화. 크래시 발생 시 한계점 확인 가능.
   </div>
 
   <!-- Size Control -->
   <div class="size-control">
-    <button class="size-btn" onclick="adjustSize(-10)">−</button>
-    <input type="number" id="sizeInput" class="size-input" value="50" min="1" max="500">
+    <button class="size-btn" onclick="adjustSize(-50)">−</button>
+    <input type="number" id="sizeInput" class="size-input" value="100" min="1">
     <span class="size-label">MB</span>
-    <button class="size-btn" onclick="adjustSize(10)">+</button>
+    <button class="size-btn" onclick="adjustSize(50)">+</button>
   </div>
 
   <!-- Presets -->
   <div class="presets">
-    <button class="preset-btn" onclick="setSize(10)">10MB</button>
-    <button class="preset-btn active" onclick="setSize(50)">50MB</button>
-    <button class="preset-btn" onclick="setSize(100)">100MB</button>
-    <button class="preset-btn" onclick="setSize(200)">200MB</button>
+    <button class="preset-btn" onclick="setSize(50)">50MB</button>
+    <button class="preset-btn active" onclick="setSize(100)">100MB</button>
+    <button class="preset-btn" onclick="setSize(256)">256MB</button>
+    <button class="preset-btn" onclick="setSize(512)">512MB</button>
   </div>
 
   <!-- Progress -->
