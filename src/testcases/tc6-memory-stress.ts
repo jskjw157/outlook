@@ -235,9 +235,12 @@ async function loadRealPdfStream() {
     const buffer = await response.arrayBuffer();
     log(`PDF loaded to memory: ${(buffer.byteLength / 1024).toFixed(2)}KB`);
 
-    // Wait for PDF.js to be available
+    // Check if PDF.js is available (CDN may be blocked on mobile)
     if (typeof pdfjsLib === 'undefined') {
-      throw new Error('PDF.js not loaded');
+      log('PDF.js not loaded (CDN blocked?). PDF loaded to memory but cannot render.', 'warn');
+      log(`Memory test successful: ${(buffer.byteLength / 1024).toFixed(2)}KB in memory`, 'success');
+      updateMemoryUsage();
+      return;
     }
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
 

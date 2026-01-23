@@ -10,6 +10,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 require('dotenv').config();
 
 const app = express();
@@ -174,8 +175,8 @@ app.get('/stream/stress-test/:sizeMB', (req, res) => {
     const remaining = totalBytes - sentBytes;
     const currentChunkSize = Math.min(chunkSize, remaining);
 
-    // Create dummy buffer filled with 'x'
-    const buffer = Buffer.alloc(currentChunkSize, 'x');
+    // Create random buffer (prevents memory compression/optimization)
+    const buffer = crypto.randomBytes(currentChunkSize);
 
     const canWrite = res.write(buffer);
     sentBytes += currentChunkSize;
