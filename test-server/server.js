@@ -129,8 +129,9 @@ app.options('/pdf/iframe-blocked/:filename', (req, res) => {
 app.get('/stream/stress-test/:sizeMB', (req, res) => {
   const sizeMB = parseInt(req.params.sizeMB, 10);
 
-  if (isNaN(sizeMB) || sizeMB < 1 || sizeMB > 500) {
-    return res.status(400).json({ error: 'Size must be between 1 and 500 MB' });
+  // Allow up to 2GB for memory stress testing (crash point detection)
+  if (isNaN(sizeMB) || sizeMB < 1 || sizeMB > 2048) {
+    return res.status(400).json({ error: 'Size must be between 1 and 2048 MB' });
   }
 
   const chunkSize = 1024 * 1024; // 1MB chunks
