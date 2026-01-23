@@ -20,6 +20,7 @@ module.exports = async (env, options) => {
       polyfill: ["core-js/stable", "regenerator-runtime/runtime"],
       taskpane: ["./src/taskpane/taskpane.ts", "./src/taskpane/taskpane.html"],
       commands: "./src/commands/commands.ts",
+      "tc6-memory-stress": "./src/testcases/tc6-memory-stress.ts",
     },
     output: {
       clean: true,
@@ -65,6 +66,9 @@ module.exports = async (env, options) => {
           {
             from: "src/testcases/*.html",
             to: "testcases/[name][ext]",
+            globOptions: {
+              ignore: ["**/tc6-memory-stress.html"], // Processed by HtmlWebpackPlugin
+            },
           },
           {
             from: "manifest*.xml",
@@ -83,6 +87,11 @@ module.exports = async (env, options) => {
         filename: "commands.html",
         template: "./src/commands/commands.html",
         chunks: ["polyfill", "commands"],
+      }),
+      new HtmlWebpackPlugin({
+        filename: "testcases/tc6-memory-stress.html",
+        template: "./src/testcases/tc6-memory-stress.html",
+        chunks: ["polyfill", "tc6-memory-stress"],
       }),
     ],
     devServer: {
