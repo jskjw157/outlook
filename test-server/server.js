@@ -204,11 +204,16 @@ app.options('/stream/stress-test/:sizeMB', (req, res) => {
  * Path: /stream/pdf/:filename
  */
 app.get('/stream/pdf/:filename', (req, res) => {
-  const filename = req.params.filename;
+  const filename = decodeURIComponent(req.params.filename);
 
-  // Path Traversal protection
-  if (!filename || !/^[a-zA-Z0-9._-]+\.pdf$/i.test(filename)) {
+  // Path Traversal protection - block ../ and absolute paths
+  if (!filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
     return res.status(400).json({ error: 'Invalid filename' });
+  }
+
+  // Must end with .pdf
+  if (!filename.toLowerCase().endsWith('.pdf')) {
+    return res.status(400).json({ error: 'Only PDF files allowed' });
   }
 
   // Use basename to prevent path traversal
@@ -267,6 +272,47 @@ app.options('/stream/pdf/:filename', (req, res) => {
     'Access-Control-Allow-Headers': 'Range',
     'Access-Control-Expose-Headers': 'Accept-Ranges, Content-Encoding, Content-Length, Content-Range',
     'Access-Control-Max-Age': '86400'
+  });
+  res.status(204).send();
+});
+
+/**
+ * List available PDFs
+ * Path: /api/pdfs
+ */
+app.get('/api/pdfs', (req, res) => {
+  const pdfsDir = path.join(__dirname, 'pdfs');
+
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Content-Type': 'application/json'
+  });
+
+  try {
+    const files = fs.readdirSync(pdfsDir)
+      .filter(file => file.toLowerCase().endsWith('.pdf'))
+      .map(file => {
+        const filePath = path.join(pdfsDir, file);
+        const stat = fs.statSync(filePath);
+        return {
+          name: file,
+          size: stat.size,
+          sizeMB: (stat.size / 1024 / 1024).toFixed(2)
+        };
+      })
+      .sort((a, b) => a.size - b.size); // Sort by size
+
+    res.json({ pdfs: files });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to list PDFs' });
+  }
+});
+
+// Preflight for API
+app.options('/api/pdfs', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS'
   });
   res.status(204).send();
 });

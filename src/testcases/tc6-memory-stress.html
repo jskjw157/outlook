@@ -232,6 +232,13 @@
     </div>
   </div>
 
+  <!-- PDF Selector -->
+  <div class="pdf-selector" style="padding: 0 10px 10px;">
+    <select id="pdfSelect" style="width: 100%; padding: 10px; border-radius: 8px; border: 2px solid #dee2e6; font-size: 12px;">
+      <option value="">PDF 로딩 중...</option>
+    </select>
+  </div>
+
   <!-- Actions -->
   <div class="actions">
     <button class="action-btn primary" id="btnLoad" onclick="runStressTest()">
@@ -418,12 +425,32 @@
       }
     };
 
+    // Load PDF list from server
+    async function loadPdfList() {
+      const pdfSelect = document.getElementById('pdfSelect');
+      try {
+        const response = await fetch('/api/pdfs');
+        if (!response.ok) throw new Error('Failed to fetch PDF list');
+
+        const data = await response.json();
+        pdfSelect.innerHTML = data.pdfs.map(pdf =>
+          `<option value="${encodeURIComponent(pdf.name)}">${pdf.name} (${pdf.sizeMB}MB)</option>`
+        ).join('');
+
+        log(`PDF list loaded: ${data.pdfs.length} files`);
+      } catch (error) {
+        log(`Failed to load PDF list: ${error.message}`, 'error');
+        pdfSelect.innerHTML = '<option value="sample.pdf">sample.pdf (fallback)</option>';
+      }
+    }
+
     // Real PDF stream test
     window.loadRealPdfStream = async function() {
       if (isLoading) return;
 
-      const filename = 'sample.pdf';
-      const url = `/stream/pdf/${filename}`;
+      const pdfSelect = document.getElementById('pdfSelect');
+      const filename = decodeURIComponent(pdfSelect.value) || 'sample.pdf';
+      const url = `/stream/pdf/${encodeURIComponent(filename)}`;
 
       isLoading = true;
       btnLoad.disabled = true;
@@ -516,6 +543,9 @@
         sizeInput.value = val;
         updatePresetButtons(val);
       });
+
+      // Load PDF list
+      loadPdfList();
     }
 
     // Office.js ready
