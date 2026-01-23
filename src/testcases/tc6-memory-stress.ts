@@ -308,23 +308,38 @@ function init() {
   loadPdfList();
 }
 
-// Expose functions to window for onclick handlers
+// Expose functions to window for onclick handlers IMMEDIATELY
 (window as any).adjustSize = adjustSize;
 (window as any).setSize = setSize;
 (window as any).clearMemory = clearMemory;
 (window as any).runStressTest = runStressTest;
 (window as any).loadRealPdfStream = loadRealPdfStream;
 
-// Office.js ready
-Office.onReady((info) => {
-  log(`Office.js ready - Host: ${info.host || 'N/A'}, Platform: ${info.platform || 'N/A'}`, 'success');
-  init();
-});
+// Initialize on DOMContentLoaded
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('[TC-6] DOMContentLoaded');
 
-// Fallback init (if Office.js doesn't load)
-setTimeout(() => {
-  const platformEl = document.getElementById('platform');
-  if (!platformEl || !platformEl.textContent?.includes('Detecting')) return;
-  log('Office.js timeout - initializing standalone', 'warn');
-  init();
-}, 3000);
+  // Try Office.js if available
+  if (typeof Office !== 'undefined' && Office.onReady) {
+    Office.onReady((info) => {
+      console.log('[TC-6] Office.js ready');
+      log(`Office.js ready - Host: ${info.host || 'N/A'}, Platform: ${info.platform || 'N/A'}`, 'success');
+      init();
+    });
+
+    // Fallback if Office.onReady doesn't fire within 3 seconds
+    setTimeout(() => {
+      const platformEl = document.getElementById('platform');
+      if (platformEl && platformEl.textContent?.includes('Detecting')) {
+        console.log('[TC-6] Office.js timeout, using fallback');
+        log('Office.js timeout - initializing standalone', 'warn');
+        init();
+      }
+    }, 3000);
+  } else {
+    // Office.js not available, initialize immediately
+    console.log('[TC-6] Office.js not available, initializing standalone');
+    log('Office.js not available - standalone mode', 'warn');
+    init();
+  }
+});
