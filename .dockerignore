@@ -1,0 +1,52 @@
+# =============================================
+# Docker Build Ignore File
+# =============================================
+
+# Dependencies (will be installed in container)
+node_modules/
+test-server/node_modules/
+
+# Build output (will be generated in container)
+dist/
+
+# Test files and results
+test-results/
+e2e/
+playwright.config.ts
+playwright-report/
+.playwright/
+
+# Test server (not needed for outlook-addin build)
+test-server/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Documentation (not needed in container)
+*.md
+docs/
+
+# Claude/AI
+.claude/
+
+# Environment files (use docker-compose environment instead)
+.env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Temporary files
+*.tmp
+*.temp

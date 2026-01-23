@@ -1,0 +1,16 @@
+# Test Server Docker Ignore
+
+# Dependencies
+node_modules/
+
+# Tests
+__tests__/
+coverage/
+jest.config.js
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local

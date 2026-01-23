@@ -1,0 +1,59 @@
+version: '3.8'
+
+# =============================================
+# Outlook Mobile PDF PoC - Docker Compose
+# =============================================
+# Usage:
+#   podman-compose up -d --build    # Build and start
+#   podman-compose logs -f          # View logs
+#   podman-compose down             # Stop all
+# =============================================
+
+services:
+  # PDF Test Server (Express.js)
+  pdf-server:
+    build:
+      context: ./test-server
+      dockerfile: Dockerfile
+    container_name: pdf-server
+    restart: unless-stopped
+    networks:
+      - pdf-poc-network
+    volumes:
+      # Mount PDFs directory (read-only for security)
+      - ./test-server/pdfs:/app/pdfs:ro
+    environment:
+      - PORT=3001
+      - NODE_ENV=production
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # Outlook Add-in (nginx serving static files)
+  outlook-addin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: outlook-addin
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      pdf-server:
+        condition: service_healthy
+    networks:
+      - pdf-poc-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/taskpane.html"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+networks:
+  pdf-poc-network:
+    driver: bridge
+    name: pdf-poc-network

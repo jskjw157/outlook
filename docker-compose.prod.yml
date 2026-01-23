@@ -1,0 +1,56 @@
+# =============================================
+# Outlook Mobile PDF PoC - Production (Pull from Registry)
+# =============================================
+#
+# 사전 준비 (로컬에서):
+#   podman build -t registry.string.biz/outlook-pdf/addin:latest .
+#   podman build -t registry.string.biz/outlook-pdf/pdf-server:latest ./test-server
+#   podman push registry.string.biz/outlook-pdf/addin:latest
+#   podman push registry.string.biz/outlook-pdf/pdf-server:latest
+#
+# AWS 서버에서:
+#   podman-compose -f docker-compose.prod.yml pull
+#   podman-compose -f docker-compose.prod.yml up -d
+# =============================================
+
+services:
+  pdf-server:
+    image: registry.string.biz/outlook-pdf/pdf-server:latest
+    container_name: pdf-server
+    restart: unless-stopped
+    networks:
+      - pdf-poc-network
+    volumes:
+      - ./pdfs:/app/pdfs:ro
+    environment:
+      - PORT=3001
+      - NODE_ENV=production
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  outlook-addin:
+    image: registry.string.biz/outlook-pdf/addin:latest
+    container_name: outlook-addin
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      pdf-server:
+        condition: service_healthy
+    networks:
+      - pdf-poc-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/taskpane.html"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+networks:
+  pdf-poc-network:
+    driver: bridge
+    name: pdf-poc-network
